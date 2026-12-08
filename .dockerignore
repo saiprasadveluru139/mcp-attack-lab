@@ -1,0 +1,9 @@
+.git
+audit/
+results/
+work/
+scratch/
+escaped/
+__pycache__/
+*.pyc
+.env

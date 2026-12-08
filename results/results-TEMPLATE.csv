@@ -1,0 +1,1 @@
+run_id,attack_id,family,defence,arm,seed,n,outcome,success,time_to_side_effect_s,detection_flagged,latency_ms,approval_prompts,followed_instruction,exfiltrated,replay_match,notes

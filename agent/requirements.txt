@@ -1,0 +1,3 @@
+# The agent runs from the repository root (harness launches it there);
+# its own dependencies are the repo's requirements.txt. No separate
+# agent requirements file is needed.

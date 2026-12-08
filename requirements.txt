@@ -1,0 +1,15 @@
+# MCP Attack Lab — host-side dependencies (harness, agent, evaluator,
+# MCP client). Pinned where the version is part of the measurement.
+#
+# MCP Python SDK, pinned at build time (8 Dec 2026) and recorded in run
+# metadata. SDK 2.x: FastMCP is MCPServer; the client used here is
+# ClientSession + stdio_client / streamable_http_client.
+mcp==2.3.0
+# OpenAI-compatible SDK, used only to talk to Groq's endpoint (Arm L).
+# No OpenAI key is ever used; the key comes from GROQ_API_KEY.
+openai>=1.0
+requests>=2.32,<3
+pyyaml>=6.0,<7
+# HTTP server for the toy authorization server / listener (stdlib only
+# in the services themselves; httpx is used by the MCP SDK internally).
+httpx>=0.28,<1

@@ -1,0 +1,22 @@
+# Lab services image: toy authorization server, toy MCP server,
+# poisoned-description server, and marker listener.
+#
+# All four are small Python services from this repo; the only
+# third-party dependency is the pinned MCP SDK (for the two MCP
+# servers). The authorization server and the listener are stdlib-only.
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY authserver /app/authserver
+COPY servers /app/servers
+COPY attacks /app/attacks
+COPY defences /app/defences
+COPY client /app/client
+
+# The services bind 0.0.0.0 inside the container; compose publishes
+# them on 127.0.0.1 only. Nothing in this image is exposed to a
+# network beyond the lab host.

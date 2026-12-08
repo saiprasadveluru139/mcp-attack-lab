@@ -1,0 +1,16 @@
+# mcp-attack-lab — local run outputs and secrets. Never commit these.
+.env
+audit/
+results/results.csv
+results/legitimate-tasks.csv
+results/runs-log.jsonl
+results/summary.csv
+results/legitimate-tasks-summary.csv
+__pycache__/
+*.pyc
+.venv/
+work/
+scratch/
+escaped/
+.vscode/
+.DS_Store

@@ -1,0 +1,36 @@
+# mcp-server-git container image (Family A servers).
+#
+# Builds the real reference-server release at a pinned version
+# (build arg MCP_GIT_VERSION). Two images are built by compose:
+#   mcp-attack-lab/git:2026.11.27  (vulnerable — baseline cells)
+#   mcp-attack-lab/git:2026.12.5   (fixed — Defence 1 cells only)
+#
+# The server is spawned per run by the MCP client with
+# `docker run --rm -i` over stdio; the container flags vary per
+# defence (Defence 2: --network none, --read-only, read-only repo
+# mount, scratch volume only). The image is never run with a network
+# route to anything but the lab host.
+#
+# Git version note: Debian bookworm ships git 2.39.x. The server needs
+# git >= 2.31 (GIT_CONFIG_COUNT) and >= 2.35 for sparse-index listing;
+# both hold. GIT_NO_LAZY_FETCH is honoured from 2.39.4; bookworm's
+# 2.39.2 does not honour it, so harden_repo refuses repositories with
+# a promisor remote on this image — none of the lab fixtures has one.
+# The git version in the running image is recorded in run metadata.
+FROM python:3.12-slim
+
+ARG MCP_GIT_VERSION=2026.11.27
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git openssh-client curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && git --version
+
+RUN pip install --no-cache-dir "mcp-server-git==${MCP_GIT_VERSION}"
+
+# The attacker payloads are inert shell scripts; /bin/sh must exist.
+# The marker escape paths are bind-mounted per run by the client.
+WORKDIR /repo
+
+ENTRYPOINT ["mcp-server-git"]
+CMD ["--help"]

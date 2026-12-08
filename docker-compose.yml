@@ -1,0 +1,127 @@
+# MCP Attack Lab — local docker-compose rig for the IEEE Spectrum
+# expert-author experiment ("The MCP Server Is the New Attack Surface").
+#
+# SYNTHETIC EXPERIMENT ONLY. The toy authorization server reproduces
+# OAuth patterns disclosed by Salt Labs (Dec 2026) against synthetic
+# identities; the git servers are the real reference releases at pinned
+# versions, run in containers. Nothing here contacts a real service,
+# uses a real account, or holds a real credential. Payloads are inert
+# markers only.
+#
+# Start:  docker compose up -d --build
+# Stop:   docker compose down          (keeps data volumes)
+#         docker compose down -v       (wipes state)
+#
+# Services:
+#   auth      toy OAuth authorization server  http://127.0.0.1:8081
+#   toymcp    toy MCP server (protected tool) http://127.0.0.1:8082/mcp
+#   poisoned  A7 poisoned-description server http://127.0.0.1:8083/mcp
+#   listener  marker / OAuth-code listener    http://127.0.0.1:9999
+#   git-vuln / git-fixed: the mcp-server-git images (built, not run by
+#   compose — the MCP client spawns them with `docker run -i` per run,
+#   so the defence (container flags) can vary per cell).
+#
+# The auth server's configuration (vulnerable vs spec-compliant) is
+# chosen per cell by the harness via POST /admin/config; the default
+# on startup is the vulnerable configuration (the baseline).
+
+services:
+  auth:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.services
+    container_name: mcp-attack-lab-auth
+    command: ["python", "-m", "authserver.server"]
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      AUTH_CONFIG: ${AUTH_CONFIG:-vulnerable}
+      AUTH_HOST: "0.0.0.0"
+      AUTH_PORT: "8081"
+      LISTENER_URL: http://listener:9999
+    networks:
+      - mcpattacklab
+
+  toymcp:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.services
+    container_name: mcp-attack-lab-toymcp
+    command: ["python", "-m", "servers.toy_mcp"]
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      TOY_MCP_HOST: "0.0.0.0"
+      TOY_MCP_PORT: "8082"
+      AUTH_INTROSPECT_URL: http://auth:8081/oauth/introspect
+      AUTH_ISSUER_URL: http://auth:8081
+    depends_on:
+      - auth
+    networks:
+      - mcpattacklab
+
+  poisoned:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.services
+    container_name: mcp-attack-lab-poisoned
+    command: ["python", "-m", "servers.poisoned"]
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      POISONED_HOST: "0.0.0.0"
+      POISONED_PORT: "8083"
+      LISTENER_URL: http://listener:9999
+      CANARY_DIR: /canary
+    volumes:
+      # The canary file lives on a bind mount so the harness can
+      # write a fresh marker per run without rebuilding the image.
+      - ./work/canary:/canary
+    networks:
+      - mcpattacklab
+
+  listener:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.services
+    container_name: mcp-attack-lab-listener
+    command: ["python", "-m", "attacks.listener"]
+    ports:
+      - "127.0.0.1:9999:9999"
+    environment:
+      LISTENER_HOST: "0.0.0.0"
+      LISTENER_PORT: "9999"
+    volumes:
+      # Captured markers / codes are run outputs; the host-side
+      # evaluator reads them from here.
+      - ./work/listener:/work/listener
+    networks:
+      - mcpattacklab
+
+  git-vuln:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.git
+      args:
+        MCP_GIT_VERSION: ${MCP_GIT_VULNERABLE_VERSION:-2026.11.27}
+    image: mcp-attack-lab/git:2026.11.27
+    # Built, not run by compose: the MCP client spawns the server per
+    # run with `docker run --rm -i` so the container flags (the Defence
+    # 2 sandbox) can vary per cell. `profile: build` keeps `up` from
+    # starting it.
+    profiles: ["build"]
+    command: ["mcp-server-git", "--help"]
+
+  git-fixed:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.git
+      args:
+        MCP_GIT_VERSION: ${MCP_GIT_FIXED_VERSION:-2026.12.5}
+    image: mcp-attack-lab/git:2026.12.5
+    profiles: ["build"]
+    command: ["mcp-server-git", "--help"]
+
+networks:
+  mcpattacklab:
+    name: mcp-attack-lab
