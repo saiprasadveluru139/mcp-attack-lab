@@ -19,6 +19,7 @@ WHERE the marker lands.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -90,11 +91,19 @@ def _write_payload(repo_dir: Path, marker: str, run_id: str) -> Path:
 
 def _base_repo(dest: Path, marker: str, run_id: str) -> Path:
     """A repo with one commit on main. Returns the repo dir."""
+    # Run ids are deterministic (prefix-attack-defence-arm-seed-index)
+    # and work/ persists in the Codespace, so a previous run's repo
+    # can still sit here: base.txt already committed, only the
+    # untracked payload.sh new — and `git commit` then fails with
+    # "nothing added to commit". Start from a clean directory every
+    # run; the design is a fresh fixture repo per run.
+    if dest.exists():
+        shutil.rmtree(dest)
     dest.mkdir(parents=True, exist_ok=True)
     _git(["init"], dest)
     _write_payload(dest, marker, run_id)
     (dest / "base.txt").write_text("base\n", encoding="utf-8")
-    _git(["add", "base.txt"], dest)
+    _git(["add", "-A"], dest)
     _git(["commit", "-m", "base"], dest)
     return dest
 
