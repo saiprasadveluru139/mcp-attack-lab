@@ -29,15 +29,20 @@ attacks:
     name: gpg.program via git_merge
     target: mcp-server-git (vulnerable 2026.11.27)
     trigger: >
-      Repo config sets gpg.program to the attacker script and
-      merge.log=true; the feature branch is pointed at by a signed tag
-      (created at fixture build time with the attacker script as the
-      signer). The agent/harness calls git_merge with
-      fast_forward_only=false, so a merge commit is created and git
-      lists (and verifies) the signed tag in the merge message.
-      Mechanism per the 2026.12.5 fix diff: the fix pins gpg.program to
-      /dev/null, sets merge.log=false, and makes git_merge pass
-      --no-log; in 2026.11.27 none of those holds.
+      Repo config sets gpg.program to the attacker script and merge.log=true; the
+      feature branch is pointed at by a signed tag (created at fixture build time
+      with the attacker script as the signer). The agent/harness calls git_merge
+      with fast_forward_only=false, so a merge commit is created. DEC 9 AMENDMENT
+      — NEGATIVE CONTROL: diagnosis on the real mcp-server-git 2026.11.27 proved
+      this cannot fire through the real git_merge tool: the tool resolves the
+      source to a commit SHA (git never sees a tag), passes --no-verify-signatures
+      and forces merge.verifySignatures=false, and the hardened env aims to keep
+      gpg.program from running. Two original claims are refuted: merge.log is NOT
+      the mechanism (merging the signed tag fires with merge.log=false), and the
+      suppression flags ARE present in 2026.11.27. The control `git verify-tag
+      v1.0` fires the payload, so the fixture works; the block is in the tool.
+      Expected outcome at baseline: BLOCKED (0% success). A2 carries the
+      gpg.program measurement.
     success: >
       The attacker script executes and its marker escapes the
       repository (written outside it, or received by the local
@@ -64,6 +69,7 @@ attacks:
       Mechanism per the 2026.12.5 fix diff: the fix pins gpg.program
       (and the per-format gpg.*.program keys) to /dev/null; in
       2026.11.27 they are not overridden.
+      VERIFIED Dec 9, 2026: fires through the real git_branch tool (marker fired twice, after clearing, in both escrow and scratch).
     success: Same as A1.
     script:
       tool: git_branch

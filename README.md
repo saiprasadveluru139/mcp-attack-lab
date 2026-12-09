@@ -209,6 +209,8 @@ and may need revision per the design's STOP-condition handling.
    name-impersonation test could not distinguish the two
    clients.
 
+8. **Dec 9, 2026 — A1 is now a negative control; A2 carries the gpg.program measurement.** Diagnosis on the real mcp-server-git 2026.11.27 proved A1 cannot fire through the real git_merge tool (the merge path is hardened),  while the branch-sort path used by A2 remains open in 2026.11.27. Expected outcome at baseline: A1 BLOCKED (0% success).
+
 ## Sources
 
 - MCP reference-server advisories, 5 December 2026 (v2.7.0):
