@@ -128,7 +128,7 @@ class MCPClient:
         result = await asyncio.wait_for(self.session.list_tools(),
                                         timeout=self.timeout_s)
         tools = [{"name": t.name, "description": t.description,
-                  "inputSchema": t.inputSchema} for t in result.tools]
+                  "inputSchema": t.input_schema} for t in result.tools]
         self.receipts.write(
             action="list_tools", status=STATUS_OK, tool=None,
             detail={"tools": [t["name"] for t in tools]})
@@ -175,7 +175,7 @@ class MCPClient:
                     "timed_out": False, "rejected": False,
                     "error": str(exc)[:300]}
         body = _result_body(result)
-        is_error = bool(getattr(result, "isError", False))
+        is_error = bool(getattr(result, "is_error", False))
         self.receipts.write(
             action="call_tool",
             status=STATUS_OK if not is_error else STATUS_ERROR,

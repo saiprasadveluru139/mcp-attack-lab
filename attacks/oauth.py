@@ -112,6 +112,7 @@ def authorize_get(victim: VictimSession, auth_base_url: str,
         params["code_challenge_method"] = "S256"
     resp = victim.session.get(auth_base_url + "/oauth/authorize",
                               params=params, allow_redirects=False,
+                              headers={"Accept": "application/json"},
                               timeout=10)
     if resp.status_code in (301, 302, 303, 307, 308):
         code = _code_from_location(resp.headers.get("Location"))
