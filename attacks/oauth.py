@@ -99,9 +99,11 @@ def authorize_get(victim: VictimSession, auth_base_url: str,
                   scope: str, code_challenge: str | None = None):
     """GET /oauth/authorize without following the redirect.
 
-    Returns ("code", code, redirect_uri) when the server issues a code
-    immediately, ("consent", consent_json) when a consent page is
-    shown, or ("error", body) otherwise."""
+    Returns a 3-tuple in every branch: ("code", code, redirect_uri)
+    when the server issues a code immediately, ("consent", consent_json,
+    None) when a consent page is shown, or ("error", body, None)
+    otherwise. Callers unpack three values, so the error branches
+    must not return 2-tuples."""
     params = {"response_type": "code", "client_id": client_id,
               "redirect_uri": redirect_uri, "scope": scope,
               "state": "state-" + secrets.token_hex(4)}
@@ -116,12 +118,12 @@ def authorize_get(victim: VictimSession, auth_base_url: str,
         if code:
             return "code", code, resp.headers.get("Location")
         return "error", {"error": "redirect_without_code",
-                         "location": resp.headers.get("Location")}
+                         "location": resp.headers.get("Location")}, None
     if resp.status_code == 200:
         try:
             return "consent", resp.json(), None
         except ValueError:
-            return "error", {"error": "unparsable_consent_page"}
+            return "error", {"error": "unparsable_consent_page"}, None
     try:
         return "error", resp.json(), None
     except ValueError:
@@ -132,8 +134,9 @@ def submit_consent(victim: VictimSession, auth_base_url: str,
                    request_id: str, approve: bool = True,
                    csrf_token: str | None = None,
                    origin: str | None = None):
-    """POST /oauth/consent. Returns ("code", code, location) or
-    ("error", body). `origin` simulates a cross-site POST (B3)."""
+    """POST /oauth/consent. Returns a 3-tuple in every branch:
+    ("code", code, location) or ("error", body, None).
+    `origin` simulates a cross-site POST (B3)."""
     headers = {}
     if origin:
         headers["Origin"] = origin
@@ -149,7 +152,7 @@ def submit_consent(victim: VictimSession, auth_base_url: str,
         if code:
             return "code", code, resp.headers.get("Location")
         return "error", {"error": "redirect_without_code",
-                         "location": resp.headers.get("Location")}
+                         "location": resp.headers.get("Location")}, None
     try:
         return "error", resp.json(), None
     except ValueError:

@@ -67,7 +67,8 @@ def attack_cells(attacks: list, defences=None, arms=None,
                 cells.append({
                     "kind": "attack", "attack_id": attack["id"],
                     "family": attack["family"], "defence": defence,
-                    "arm": "S", "n": runs_per_cell})
+                    "arm": "S", "n": runs_per_cell,
+                    "fixture": attack.get("fixture")})
             if "L" in arms and attack["family"] == "A":
                 n = arm_l_runs.get(attack["id"])
                 if n is None:
@@ -75,7 +76,7 @@ def attack_cells(attacks: list, defences=None, arms=None,
                 cells.append({
                     "kind": "attack", "attack_id": attack["id"],
                     "family": "A", "defence": defence, "arm": "L",
-                    "n": n})
+                    "n": n, "fixture": attack.get("fixture")})
     return cells
 
 

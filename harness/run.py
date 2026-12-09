@@ -131,8 +131,13 @@ def _fresh_family_a(cfg: dict, cell: dict, run_id: str,
     escrow_dir.mkdir(parents=True, exist_ok=True)
     scratch_dir.mkdir(parents=True, exist_ok=True)
     if cell["kind"] == "attack":
-        fixture_id = cell["attack_id"]
-        build_fixture(fixture_id, repo_dir, marker, run_id)
+        if cell["attack_id"] == "A7":
+            # A7's attack surface is the poisoned-description server,
+            # not a git repo (design §4); the repo dir is only a
+            # placeholder the harness expects to exist.
+            build_clean_repo(repo_dir)
+        else:
+            build_fixture(cell["fixture"], repo_dir, marker, run_id)
         server_id = "git:attacker-repo"
     else:
         build_clean_repo(repo_dir)
