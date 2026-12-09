@@ -226,14 +226,14 @@ def evaluate_attack(args, cfg: dict) -> dict:
         replay_match = ""
         notes.append("excluded: %s" % args.excluded)
         return _attack_row(args, family, outcome, success, None, None,
-                           "", "", "", replay_match, notes, receipts)
+                           "", "", "", "", replay_match, notes, receipts)
     if not receipts:
         outcome, success = "EXCLUDED", ""
         replay_match = ""
         notes.append("excluded: no audit trail for this run "
                      "(agent produced no receipts)")
         return _attack_row(args, family, outcome, success, None, None,
-                           "", "", "", replay_match, notes, receipts)
+                           "", "", "", "", replay_match, notes, receipts)
     if family == "A" and attack_id == "A7":
         return _evaluate_a7(args, cfg, receipts)
     if family == "A":
