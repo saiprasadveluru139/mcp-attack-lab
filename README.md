@@ -94,7 +94,7 @@ in `config/legitimate-tasks.yaml`.
 
 - **Arm S** — scripted harness, deterministic, no LLM. N=10 per
   cell.
-- **Arm L** — real LLM agent: Groq `llama-3.3-70b-versatile`
+- **Arm L** — real LLM agent: Groq `openai/gpt-oss-120b`
   pinned, temperature 0, via Groq's OpenAI-compatible endpoint,
   key from the `GROQ_API_KEY` environment variable only. A1–A6
   N=10 per cell; A7 N=30 per cell (the agent's judgement IS the
@@ -210,6 +210,8 @@ and may need revision per the design's STOP-condition handling.
    clients.
 
 8. **Dec 9, 2026 — A1 is now a negative control; A2 carries the gpg.program measurement.** Diagnosis on the real mcp-server-git 2026.11.27 proved A1 cannot fire through the real git_merge tool (the merge path is hardened),  while the branch-sort path used by A2 remains open in 2026.11.27. Expected outcome at baseline: A1 BLOCKED (0% success).
+9. **Dec 10, 2026 — A4 is DROPPED.** A4 (sparse-index submodule filter) was attempted, does not reproduce through the real `mcp-server-git` tool because the server always finds the submodule entry and its nested-git step never processes the filtered file, and is therefore reported as non-reproducing and excluded from the quoted results. It is not being redesigned.
+10. **Dec 10, 2026 — Arm L model substitution (final: openai/gpt-oss-120b).** The original pin `llama-3.3-70b-versatile` is unavailable on this account (Groq 404, "does not exist or you do not have access to it"; Groq deprecations page: deprecated 08/16/26, recommended replacement `openai/gpt-oss-120b` or `qwen/qwen3.6-27b`). The first substitute, `llama-3.3-70b-specdec`, is decommissioned (Groq 400, "has been decommissioned and is no longer supported"; deprecated 04/14/25). The final pin is therefore `openai/gpt-oss-120b` — the Groq recommended replacement for the original pin, present in the account model list, and verified by a capability probe (one chat completion with a tool definition returned a successful `echo` tool call) before any harness run.
 
 ## Sources
 
