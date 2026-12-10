@@ -10,7 +10,7 @@ checkout.
   needs no key.
 - The pinned versions are part of the measurement and are recorded
   per run: MCP Python SDK `2.3.0`; `mcp-server-git` vulnerable
-  `2026.11.27`, fixed `2026.12.5`; Groq `llama-3.3-70b-versatile`,
+  `2026.11.27`, fixed `2026.12.5`; Groq `openai/gpt-oss-120b`,
   temperature 0.
 
 ## Reproduce a single run

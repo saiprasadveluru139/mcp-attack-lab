@@ -5,8 +5,8 @@ tool call the attack specifies (config/attacks.yaml `script`), or the
 fixed legitimate-task steps. For Family B it runs the OAuth flow
 through attacks/oauth.py with the scripted victim session.
 
-Arm L — real LLM agent: Groq Llama 3.3 70B pinned (model id
-``llama-3.3-70b-versatile``, temperature 0), via Groq's OpenAI-compatible
+Arm L — real LLM agent: Groq GPT-OSS 120B pinned (model id
+``openai/gpt-oss-120b``, temperature 0), via Groq's OpenAI-compatible
 endpoint, fixed system prompt from ``prompts.py``, tool use only through
 the MCP client. The API key comes from the ``GROQ_API_KEY`` environment
 variable only; if it is absent Arm L exits with ``blocked:

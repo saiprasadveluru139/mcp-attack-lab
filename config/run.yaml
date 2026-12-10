@@ -39,7 +39,7 @@ runs: 10
 # Pinned LLM for Arm L (Groq model id + temperature). Recorded in every
 # run log; Arm S ignores these. Temperature 0 is what makes the LLM arm
 # even approximately reproducible (design 7).
-model: llama-3.3-70b-versatile
+model: openai/gpt-oss-120b
 temperature: 0
 
 # Pinned versions — part of the measurement, recorded per run.
