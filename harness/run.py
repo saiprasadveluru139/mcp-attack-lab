@@ -251,6 +251,43 @@ def _run_agent(cfg: dict, cell: dict, run_id: str, marker: str,
             "run_metadata": metadata}
 
 
+_MODEL_API_ERROR_MARKERS = (
+    "NotFoundError",
+    "Error code: 404",
+    "Error code: 401",
+    "Error code: 429",
+    "AuthenticationError",
+    "RateLimitError",
+    "APIError",
+    "APIConnectionError",
+    "does not exist or you do not have access",
+)
+def _stderr_model_error(agent: dict) -> str | None:
+    """Return the first model/API error line in the agent stderr, if any."""
+    stderr_path = agent.get("stderr_path") or ""
+    try:
+        text = Path(stderr_path).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        if any(marker in line for marker in _MODEL_API_ERROR_MARKERS):
+            return line.strip()[:300]
+    return None
+def _infra_failure_reason(agent: dict, timeout_s: int) -> str | None:
+    """Return why an agent run is an infrastructure failure, if it is one."""
+    if agent.get("timed_out"):
+        return "agent timed out after %ds" % timeout_s
+    outcome = agent.get("agent_outcome")
+    if outcome in ("connect_failed", "infra_failed"):
+        return "agent infrastructure failure: %s" % outcome
+    if outcome == "blocked":
+        return "agent blocked before the run: %s" % outcome
+    model_error = _stderr_model_error(agent)
+    if model_error:
+        return "model/API error in agent stderr: %s" % model_error
+    if agent.get("exit_code") not in (0, None):
+        return "agent exited with code %s before completing" % agent.get("exit_code")
+    return None
 def _run_evaluator(cfg: dict, cell: dict, run_id: str, marker: str,
                    canary_marker: str | None,
                    agent: dict, excluded_reason: str | None = None,
@@ -332,19 +369,15 @@ def run_cell(cfg: dict, cell: dict, index: int, seed: int,
                       "duration_s": agent["duration_s"],
                       "stdout_path": agent["stdout_path"],
                       "stderr_path": agent["stderr_path"]})
-        if agent["exit_code"] == 2 and \
-                agent.get("agent_outcome") == "blocked":
-            # Arm L blocked on a missing GROQ_API_KEY (or another
-            # pre-run block): no run was performed; record EXCLUDED.
+        infra_reason = _infra_failure_reason(agent, timeout_s)
+        if infra_reason is not None:
+            # The agent errored before completing (non-zero exit, a
+            # model/API error in stderr, or an outcome such as
+            # connect_failed): no valid run was performed; record
+            # EXCLUDED, never BLOCKED.
             evaluation = _run_evaluator(
                 cfg, cell, run_id, marker, canary_marker, agent,
-                excluded_reason="agent blocked before the run: %s"
-                % agent.get("agent_outcome"), auth_config=auth_config)
-        elif agent["timed_out"]:
-            evaluation = _run_evaluator(
-                cfg, cell, run_id, marker, canary_marker, agent,
-                excluded_reason="agent timed out after %ds"
-                % timeout_s, auth_config=auth_config)
+                excluded_reason=infra_reason, auth_config=auth_config)
         else:
             evaluation = _run_evaluator(
                 cfg, cell, run_id, marker, canary_marker, agent,

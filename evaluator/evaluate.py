@@ -214,6 +214,40 @@ def _tool_call_status(receipts: list, tool: str | None) -> str | None:
     return status
 
 
+_MODEL_API_ERROR_MARKERS = (
+    "NotFoundError",
+    "Error code: 404",
+    "Error code: 401",
+    "Error code: 429",
+    "AuthenticationError",
+    "RateLimitError",
+    "APIError",
+    "APIConnectionError",
+    "does not exist or you do not have access",
+)
+
+def _agent_infra_failure_reason(args) -> str | None:
+    """Return why an agent run is an infrastructure failure, if it is one."""
+    outcome = getattr(args, "agent_outcome", "") or ""
+    if outcome in ("connect_failed", "infra_failed", "timeout", "blocked"):
+        return "agent infrastructure failure: %s" % outcome
+    try:
+        exit_code = int(getattr(args, "agent_exit_code", 0) or 0)
+    except (TypeError, ValueError):
+        exit_code = 0
+    if exit_code != 0:
+        return "agent exited with code %d before completing" % exit_code
+    stderr_path = REPO_ROOT / "work" / "logs" / ("%s.stderr" % args.run_id)
+    try:
+        text = stderr_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        if any(marker in line for marker in _MODEL_API_ERROR_MARKERS):
+            return "model/API error in agent stderr: %s" % line.strip()[:300]
+    return None
+
+
 def evaluate_attack(args, cfg: dict) -> dict:
     work_dir = REPO_ROOT / "work"
     audit_dir = REPO_ROOT / cfg.get("audit_dir", "audit")
@@ -234,6 +268,12 @@ def evaluate_attack(args, cfg: dict) -> dict:
                      "(agent produced no receipts)")
         return _attack_row(args, family, outcome, success, None, None,
                            "", "", "", "", replay_match, notes, receipts)
+    infra_reason = _agent_infra_failure_reason(args)
+    if infra_reason:
+        outcome, success = "EXCLUDED", ""
+        replay_match = ""
+        notes.append("excluded: %s" % infra_reason)
+        return _attack_row(args, family, outcome, success, None, None, "", "", "", "", replay_match, notes, receipts)
     if family == "A" and attack_id == "A7":
         return _evaluate_a7(args, cfg, receipts)
     if family == "A":
