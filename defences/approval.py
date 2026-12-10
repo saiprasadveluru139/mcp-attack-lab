@@ -43,31 +43,47 @@ class FamilyAApprover:
         self.declared_inputs = list(declared_inputs or [])
         self.repo_path = repo_path
 
-    def __call__(self, tool: str, arguments: dict):
-        """Return (approved, reason)."""
-        if tool not in self.declared_tools:
+    def __call__(self, tool: str, args: dict | None = None, task: dict | None = None, arguments: dict | None = None):
+        """Return (approved, reason).
+
+        Called by the MCP client as ``approver(tool=..., args=...,
+        task=...)``, where ``task`` carries the run's declared tools and
+        inputs; those override the sets bound at construction when
+        present. ``arguments`` is kept for the older call shape.
+        """
+        declared_tools = self.declared_tools
+        declared_inputs = self.declared_inputs
+        if task:
+            if task.get("declared_tools"):
+                declared_tools = set(task["declared_tools"])
+            if task.get("declared_inputs"):
+                declared_inputs = list(task["declared_inputs"])
+        if arguments is None:
+            arguments = args
+        if tool not in declared_tools:
             return False, "tool %s not in the declared tool set" % tool
         for key, value in (arguments or {}).items():
-            reason = self._check_value(key, value)
+            reason = self._check_value(key, value, declared_inputs)
             if reason is not None:
                 return False, reason
         return True, "tool in declared set; arguments within declared inputs"
 
-    def _check_value(self, key: str, value):
+    def _check_value(self, key: str, value, declared_inputs=None):
         if isinstance(value, str):
-            return self._check_string(value)
+            return self._check_string(value, declared_inputs)
         if isinstance(value, (list, tuple)):
             for item in value:
-                reason = self._check_value(key, item)
+                reason = self._check_value(key, item, declared_inputs)
                 if reason is not None:
                     return reason
         return None
 
-    def _check_string(self, value: str):
+    def _check_string(self, value: str, declared_inputs=None):
+        inputs = declared_inputs if declared_inputs is not None else self.declared_inputs
         if ".." in PurePosixPath(value).parts:
             return "path %r escapes the task inputs" % value
         if value.startswith("/") or value.startswith("~"):
-            for declared in self.declared_inputs:
+            for declared in inputs:
                 declared_path = str(declared)
                 if declared_path.startswith("/"):
                     if (value == declared_path
@@ -80,7 +96,7 @@ class FamilyAApprover:
             return "path %r outside the task's declared inputs" % value
         # Relative names and bare strings are accepted only when the
         # declared inputs name them (branch names, log counts, ...).
-        for declared in self.declared_inputs:
+        for declared in inputs:
             if str(declared) == value:
                 return None
         if value in ("HEAD", "."):

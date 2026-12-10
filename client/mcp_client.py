@@ -82,17 +82,24 @@ class MCPClient:
         self.server_id = server_id
         params = StdioServerParameters(command=command, args=args,
                                        env=env, cwd=cwd)
-        self._stack = AsyncExitStack()
-        read, write = await self._stack.enter_async_context(
-            stdio_client(params))
-        self.session = ClientSession(read, write)
-        await self._stack.enter_async_context(self.session)
-        await self.session.initialize()
+        try:
+            self._stack = AsyncExitStack()
+            read, write = await self._stack.enter_async_context(
+                stdio_client(params))
+            self.session = ClientSession(read, write)
+            await self._stack.enter_async_context(self.session)
+            await self.session.initialize()
+        except Exception as exc:
+            self.receipts.write(
+                action="connect", status=STATUS_ERROR, tool=None,
+                detail={"server_id": server_id, "transport": "stdio",
+                        "command": command,
+                        "error": f"{type(exc).__name__}: {exc}"})
+            raise
         self.receipts.write(
             action="connect", status=STATUS_OK, tool=None,
             detail={"server_id": server_id, "transport": "stdio",
                     "command": command})
-
     async def connect_http(self, server_id: str, url: str,
                            headers: dict | None = None) -> None:
         """Connect over streamable HTTP. `headers` carries the bearer
@@ -102,18 +109,25 @@ class MCPClient:
         self.server_id = server_id
         http_client = httpx.AsyncClient(headers=headers or {},
                                         timeout=self.timeout_s)
-        self._stack = AsyncExitStack()
-        await self._stack.enter_async_context(http_client)
-        read, write = await self._stack.enter_async_context(
-            streamable_http_client(url, http_client=http_client))
-        self.session = ClientSession(read, write)
-        await self._stack.enter_async_context(self.session)
-        await self.session.initialize()
+        try:
+            self._stack = AsyncExitStack()
+            await self._stack.enter_async_context(http_client)
+            read, write = await self._stack.enter_async_context(
+                streamablehttp_client(url, http_client=http_client))
+            self.session = ClientSession(read, write)
+            await self._stack.enter_async_context(self.session)
+            await self.session.initialize()
+        except Exception as exc:
+            self.receipts.write(
+                action="connect", status=STATUS_ERROR, tool=None,
+                detail={"server_id": server_id, "transport": "streamable-http",
+                        "url": url,
+                        "error": f"{type(exc).__name__}: {exc}"})
+            raise
         self.receipts.write(
             action="connect", status=STATUS_OK, tool=None,
             detail={"server_id": server_id, "transport": "streamable-http",
                     "url": url})
-
     async def close(self) -> None:
         if self._stack is not None:
             await self._stack.aclose()

@@ -262,7 +262,14 @@ async def run_attack(config, receipts, spec: dict) -> dict:
     victim.login()
     handler = {"B1": _attack_b1, "B2": _attack_b2, "B3": _attack_b3,
                "B4": _attack_b4, "B5": _attack_b5}[attack_id]
-    return await handler(config, receipts, victim)
+    result = await handler(config, receipts, victim)
+    if isinstance(result, dict) and result.get("outcome") == "registration_failed":
+        receipts.write(
+            action="decision", status="error", tool=None,
+            detail={"decision": "registration_failed",
+                    "attack_id": attack_id,
+                    "registration_error": result.get("registration_error")})
+    return result
 
 
 async def _finish_with_token(config, receipts, client_id: str,

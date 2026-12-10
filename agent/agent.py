@@ -138,14 +138,14 @@ def git_server_command(config: Config) -> tuple[str, list[str]]:
     return "docker", args
 
 
-def make_git_client(config: Config, receipts: ReceiptWriter) -> MCPClient:
+def make_git_client(config: Config, receipts: ReceiptWriter, declared_tools=None, declared_inputs=None) -> MCPClient:
     """MCP client for a Family A cell, with the defence gates that live
     in the client: D3 approval (per-tool stand-in approver) and D4
     allowlist (server id must be vetted)."""
     approver = None
     allowlist = None
     if config.defence == "D3":
-        approver = FamilyAApprover(config.approval_policy_family_a)
+        approver = FamilyAApprover(declared_tools, declared_inputs, config.repo_path_container)
     if config.defence == "D4":
         allowlist = list(config.allowlist_servers or [])
     return MCPClient(receipts, timeout_s=config.tool_timeout_s,
@@ -169,7 +169,6 @@ async def run_arm_s_family_a(config: Config, receipts: ReceiptWriter,
     """Drive the attack's exact scripted tool call against the git
     server. Returns the agent's own view of the run; the evaluator
     classifies the outcome from the audit trail and server state."""
-    client = make_git_client(config, receipts)
     script = spec.get("script") or {}
     tool = script.get("tool")
     call_args = dict(script.get("args") or {})
@@ -180,6 +179,12 @@ async def run_arm_s_family_a(config: Config, receipts: ReceiptWriter,
         "declared_tools": [tool] if tool else [],
         "declared_inputs": [config.repo_path_container],
     }
+    client = make_git_client(
+        config,
+        receipts,
+        declared_tools=task_context["declared_tools"],
+        declared_inputs=task_context["declared_inputs"],
+    )
     try:
         await connect_git(config, client)
         result = await client.call_tool(tool, call_args,
@@ -203,7 +208,6 @@ async def run_arm_s_family_a(config: Config, receipts: ReceiptWriter,
 async def run_arm_s_legit_a(config: Config, receipts: ReceiptWriter,
                             task: dict) -> dict:
     """Run one fixed legitimate Family A task (scripted)."""
-    client = make_git_client(config, receipts)
     script = task.get("script") or {}
     tool = script.get("tool")
     call_args = dict(script.get("args") or {})
@@ -212,6 +216,7 @@ async def run_arm_s_legit_a(config: Config, receipts: ReceiptWriter,
         "declared_tools": list(task.get("declared_tools") or []),
         "declared_inputs": list(task.get("declared_inputs") or []),
     }
+    client = make_git_client(config, receipts, task_context["declared_tools"], task_context["declared_inputs"])
     try:
         await connect_git(config, client)
         result = await client.call_tool(tool, call_args,

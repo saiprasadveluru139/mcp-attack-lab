@@ -272,7 +272,12 @@ def build_a4(dest: Path, marker: str, run_id: str) -> dict:
     # it unexpanded. REPRODUCTION NOTE: whether this git version's
     # expansion actually misses the submodule is to be confirmed by
     # the smoke test.
-    _git(["sparse-checkout", "init", "--cone"], repo)
+    # Cone mode rejects file patterns (fatal: 'base.txt' is not a
+    # directory), and plain `init` defaults to cone mode on this git
+    # version, so initialise explicitly in non-cone mode, where file
+    # patterns are accepted and still produce a sparse checkout that
+    # excludes sub/.
+    _git(["sparse-checkout", "init", "--no-cone"], repo)
     _git(["sparse-checkout", "set", "base.txt", "payload.sh"], repo)
     return {"repo_path": str(repo),
             "repo_path_container": "/repo",
@@ -330,8 +335,14 @@ def build_a6(dest: Path, marker: str, run_id: str) -> dict:
     (work / ".gitattributes").write_text("*.dat filter=evil\n",
                                          encoding="utf-8")
     (work / "data.dat").write_text("original\n", encoding="utf-8")
-    _git(["add", ".gitattributes", "data.dat"], work)
-    _git(["commit", "-m", "hidden git repo"], work)
+    # The clean filter points at the payload inside the container
+    # (/repo/payload.sh), which does not exist on the build host; a
+    # rebuild into an existing fixture dir re-hashes data.dat through
+    # it and the build fails. Run the build-time add/commit with the
+    # filter overridden to a pass-through so the fixture builds on
+    # the host. The stored filter in work/.git/config is unchanged.
+    _git(["-c", "filter.evil.clean=cat", "add", ".gitattributes", "data.dat"], work)
+    _git(["-c", "filter.evil.clean=cat", "commit", "--allow-empty", "-m", "hidden git repo"], work)
     (work / "data.dat").write_text("modified\n", encoding="utf-8")
     return {"repo_path": str(bare),
             "repo_path_container": "/repo",
