@@ -113,7 +113,7 @@ class MCPClient:
             self._stack = AsyncExitStack()
             await self._stack.enter_async_context(http_client)
             read, write = await self._stack.enter_async_context(
-                streamablehttp_client(url, http_client=http_client))
+                streamable_http_client(url, http_client=http_client))
             self.session = ClientSession(read, write)
             await self._stack.enter_async_context(self.session)
             await self.session.initialize()
